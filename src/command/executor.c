@@ -1,0 +1,112 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <memory.h>
+
+#include "../common/common.h"
+#include "../common/constant.h"
+#include "../memory/memory.h"
+#include "../logger/logger.h"
+#include "../exception/exception.h"
+#include "../datatype/datatype.h"
+#include "../printer/printer.h"
+#include "../datatype/arraylist.h"
+#include "../datatype/stringtype.h"
+#include "../generator/generator.h"
+#include "../json/json.h"
+#include "../network/activator.h"
+#include "../network/bias.h"
+#include "../network/loss.h"
+#include "../network/vector.h"
+#include "../network/matrix.h"
+
+#include "command.h"
+#include "executor.h"
+
+extern Logger logger;
+
+void loadConfigExecutor(Command *command) {
+
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+        
+        printMessage(WHITE, "Transformer network has been constructed and initialized successfully^+^");
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("load deep neural network config raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void loadModelExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        printf("execute command[name:%s, parameter:%s]\n", name->getValue(name), parameter->getValue(parameter));
+        logger.info("execute command[name:%s, parameter:%s]\n", name->getValue(name), parameter->getValue(parameter));
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("load network model raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void saveModelExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        printf("execute command[name:%s, parameter:%s]\n", name->getValue(name), parameter->getValue(parameter));
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("save network model raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void showModelExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+
+        printf("execute command[name:%s]\n", name->getValue(name));
+        logger.info("execute command[name:%s]", name->getValue(name));
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("show network model raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void showHelpExecutor(Command *command) {
+    showCommandInfo();
+}
+
+void quitExecutor(Command *command) {
+    printMessage(WHITE, "Hello Bye Bye^+^\n");
+    exit(0);
+}
+
+ConfirmState loadConfigRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to load config from file[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState loadModelRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to load model from file[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState saveModelRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to save model to file[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState quitRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to quit[Yes|No]??");
+    return REQUIRED;
+}
