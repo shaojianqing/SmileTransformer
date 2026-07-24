@@ -9,7 +9,7 @@
 #include "../exception/exception.h"
 #include "../datatype/datatype.h"
 #include "../datatype/stringtype.h"
-#include "../datatype/hashmap.h"
+#include "../datastruct/hashmap.h"
 #include "../printer/printer.h"
 
 #include "command.h"
@@ -31,6 +31,7 @@
 #define LOAD_MODEL_NAME                 "loadModel"
 #define SAVE_MODEL_NAME                 "saveModel"
 #define SHOW_MODEL_NAME                 "showModel"
+#define TRAIN_VOCAB_NAME                "startTrainVocab"
 #define SHOW_HELP_NAME                  "showHelp"
 #define QUIT_NAME                       "quit"
 
@@ -38,6 +39,7 @@
 #define LOAD_MODEL_DESC                 "loadModel"
 #define SAVE_MODEL_DESC                 "saveModel"
 #define SHOW_MODEL_DESC                 "showModel"
+#define TRAIN_VOCAB_DESC                "startTrainVocab"
 #define SHOW_HELP_DESC                  "showHelp"
 #define QUIT_DESC                       "quit"
 
@@ -114,6 +116,11 @@ void initCommandConfig() {
     String *showModelDesc = createString(SHOW_MODEL_DESC);
     Configuration *showModelConfiguration = buildConfiguration(showModelName, showModelDesc, false, showModelExecutor, defaultRequireConfirm);
     commandConfigMap->put(commandConfigMap, showModelName, showModelConfiguration);
+
+    String *trainVocabName = createString(TRAIN_VOCAB_NAME);
+    String *trainVocabDesc = createString(TRAIN_VOCAB_DESC);
+    Configuration *trainVocabConfiguration = buildConfiguration(trainVocabName, trainVocabDesc, true, trainVocabExecutor, trainVocabRequireConfirm);
+    commandConfigMap->put(commandConfigMap, trainVocabName, trainVocabConfiguration);
 
     String *showHelpName = createString(SHOW_HELP_NAME);
     String *showHelpDesc = createString(SHOW_HELP_DESC);

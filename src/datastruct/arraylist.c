@@ -5,8 +5,8 @@
 #include "../common/constant.h"
 #include "../exception/exception.h"
 #include "../exception/assertion.h"
+#include "../datatype/datatype.h"
 
-#include "datatype.h"
 #include "arraylist.h"
 
 typedef struct ArrayList {

@@ -11,9 +11,11 @@ struct String {
 	String* (*catString)(String *this, String *string);
 };
 
-String* createString(char *value);
+String* createString(const char *value);
 
 String* createStringWithFormat(const char *format, ...);
+
+String* createStringWithRange(const char *value, int startIndex, int endIndex);
 
 void releaseString(String* string);
 

@@ -4,8 +4,8 @@
 #include "../common/common.h"
 #include "../common/constant.h"
 #include "../memory/memory.h"
+#include "../datatype/datatype.h"
 
-#include "datatype.h"
 #include "hashmap.h"
 
 #define LIMIT_FACTOR 0.75

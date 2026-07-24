@@ -7,12 +7,14 @@
 #include "../memory/memory.h"
 #include "../logger/logger.h"
 #include "../exception/exception.h"
+#include "../filesys/filereader.h"
 #include "../datatype/datatype.h"
-#include "../printer/printer.h"
-#include "../datatype/arraylist.h"
 #include "../datatype/stringtype.h"
+#include "../datastruct/hashmap.h"
 #include "../generator/generator.h"
 #include "../json/json.h"
+#include "../printer/printer.h"
+#include "../tokenizer/bpetrainer.h"
 #include "../network/activator.h"
 #include "../network/bias.h"
 #include "../network/loss.h"
@@ -82,6 +84,30 @@ void showModelExecutor(Command *command) {
     } end
 }
 
+void trainVocabExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        FileReader *fileReader = createFileReader(parameter->getValue(parameter), "r");
+        BPETrainer *bpeTrainer = constructBPETrainer();
+
+        char buffer[1025];
+
+        for (int i=0;i<6460000;i++) {
+            int count = fileReader->readLine(fileReader, buffer, 1024);
+            bpeTrainer->preTrainLine(bpeTrainer, buffer, count);
+        }
+
+        bpeTrainer->printWordStat(bpeTrainer);
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("start train vocabulary raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
 void showHelpExecutor(Command *command) {
     showCommandInfo();
 }
@@ -103,6 +129,11 @@ ConfirmState loadModelRequireConfirm(Command *command) {
 
 ConfirmState saveModelRequireConfirm(Command *command) {
     printMessage(YELLOW, "Do you really want to save model to file[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState trainVocabRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to start training vocabulary[Yes|No]??");
     return REQUIRED;
 }
 

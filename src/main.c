@@ -5,11 +5,15 @@
 #include "memory/memory.h"
 #include "json/json.h"
 #include "datatype/datatype.h"
+#include "datatype/integertype.h"
 #include "datatype/stringtype.h"
+#include "command/command.h"
+#include "datastruct/queue.h"
 #include "logger/logger.h"
 #include "generator/generator.h"
 #include "exception/exception.h"
-#include "command/command.h"
+#include "tokenizer/vocabulary.h"
+#include "tokenizer/tokenizer.h"
 #include "network/bias.h"
 #include "network/vector.h"
 #include "network/activator.h"
@@ -21,6 +25,7 @@ int main(int argc, char **argv) {
     initActivatorMap();
     initLoggerConfig();
     initCommandConfig();
+    initTokenizerFacility();
     
     showNetworkInfo();
     runCommandEvent();

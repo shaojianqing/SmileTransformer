@@ -5,7 +5,7 @@
 #include "../common/common.h"
 #include "../common/constant.h"
 #include "../printer/printer.h"
-#include "../datatype/stack.h"
+#include "../datastruct/stack.h"
 #include "../logger/logger.h"
 
 #include "exception.h"

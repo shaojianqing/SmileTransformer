@@ -11,6 +11,6 @@ struct Stack {
     int (*getStackCount)(Stack *this);
 };
 
-Stack* createStack(int initCount);
+Stack* createStack(int initialCapacity);
 
 void releaseStack(Stack *stack);

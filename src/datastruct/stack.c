@@ -28,7 +28,7 @@ static int getStackCount(Stack *this);
 
 static bool resizeStack(StackImpl *this);
 
-Stack* createStack(int initCapacity) {
+Stack* createStack(int initialCapacity) {
     StackImpl *stackImpl = (StackImpl*)allocate(sizeof(StackImpl));
     if (stackImpl != NULL) {
         stackImpl->base.push = push;
@@ -37,8 +37,8 @@ Stack* createStack(int initCapacity) {
         stackImpl->base.getStackCount = getStackCount;
 
         stackImpl->currentIndex = -1;
-        stackImpl->elementCapacity = initCapacity;
-        stackImpl->dataList = allocate(sizeof(Object*) * initCapacity);
+        stackImpl->elementCapacity = initialCapacity;
+        stackImpl->dataList = allocate(sizeof(Object*) * initialCapacity);
         if (stackImpl->dataList == NULL) {
             release(stackImpl);
             return NULL;
@@ -110,7 +110,8 @@ static int getStackCount(Stack *this) {
 
 static bool resizeStack(StackImpl *this) {
     Object **originDataList = this->dataList;
-    this->dataList = allocate(this->elementCapacity * 2);
+    this->elementCapacity *= 2;
+    this->dataList = allocate(this->elementCapacity);
     if (this->dataList == NULL) {
         this->dataList = originDataList;
         return false;

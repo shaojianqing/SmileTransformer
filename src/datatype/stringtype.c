@@ -33,7 +33,7 @@ static String* subString(String *this, int start, int end);
 
 static String* catString(String *this, String *string); 
 
-String* createString(char *value) {
+String* createString(const char *value) {
 	if (value == NULL) {
 		return NULL;
 	}
@@ -64,6 +64,16 @@ String* createStringWithFormat(const char *format, ...) {
     vsprintf(buffer, format, args);
     va_end(args);
 
+	return createString(buffer);
+}
+
+String* createStringWithRange(const char *value, int startIndex, int endIndex) {
+	char buffer[DEFAULT_BUFFER_SIZE];
+	int limit = endIndex - startIndex;
+	for (int i=0;i<limit;++i) {
+		buffer[i] = value[i + startIndex];
+	}
+	buffer[limit] = '\0';
 	return createString(buffer);
 }
 
