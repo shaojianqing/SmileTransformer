@@ -90,7 +90,7 @@ static void printWordStat(BPETrainer *this) {
         String *token = wordDataList->get(wordDataList, i);
         Word *word = wordDataMap->get(wordDataMap, token);
 
-        printf("%s ====> [%d]\n", token->getValue(token), word->frequency);
+        //printf("%s ====> [%d]\n", token->getValue(token), word->frequency);
     }
 
     printf("total word count ====> [%d]\n\n", totalTokenCount);

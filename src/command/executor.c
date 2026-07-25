@@ -6,6 +6,7 @@
 #include "../common/constant.h"
 #include "../memory/memory.h"
 #include "../logger/logger.h"
+#include "../indicator/indicator.h"
 #include "../exception/exception.h"
 #include "../filesys/filereader.h"
 #include "../datatype/datatype.h"
@@ -73,6 +74,7 @@ void saveModelExecutor(Command *command) {
 void showModelExecutor(Command *command) {
     try {
         String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
 
         printf("execute command[name:%s]\n", name->getValue(name));
         logger.info("execute command[name:%s]", name->getValue(name));
@@ -92,14 +94,17 @@ void trainVocabExecutor(Command *command) {
         FileReader *fileReader = createFileReader(parameter->getValue(parameter), "r");
         BPETrainer *bpeTrainer = constructBPETrainer();
 
-        char buffer[1025];
+        Indicator *indicator = createIndicator();
+        indicator->startRunning(indicator, "Start reading tinystories file");
 
-        for (int i=0;i<6460000;i++) {
+        char buffer[1025];
+        for (int i=0;i<2000000;i++) {
             int count = fileReader->readLine(fileReader, buffer, 1024);
             bpeTrainer->preTrainLine(bpeTrainer, buffer, count);
         }
+        indicator->stopRunning(indicator, "Finsih reading tinystories file");
 
-        bpeTrainer->printWordStat(bpeTrainer);
+        //bpeTrainer->printWordStat(bpeTrainer);
     } uncaught {
         Exception *ex = fetchException();
         printMessage(RED, ex->message);

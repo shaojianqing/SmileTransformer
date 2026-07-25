@@ -13,7 +13,7 @@ TARGET = SmileTransformer
 
 TGT = tgt/*
 
-OBJS = tgt/main.o tgt/memory.o tgt/command.o tgt/logger.o tgt/executor.o tgt/integertype.o tgt/stringtype.o tgt/arraylist.o tgt/hashmap.o tgt/stack.o tgt/queue.o tgt/json.o tgt/exception.o tgt/assertion.o tgt/generator.o tgt/printer.o tgt/filereader.o tgt/model.o tgt/bpetrainer.o tgt/vocabulary.o tgt/tokenizer.o tgt/network.o tgt/activator.o tgt/loss.o tgt/matrix.o tgt/bias.o tgt/vector.o
+OBJS = tgt/main.o tgt/memory.o tgt/thread.o tgt/command.o tgt/logger.o tgt/indicator.o tgt/executor.o tgt/integertype.o tgt/stringtype.o tgt/arraylist.o tgt/hashmap.o tgt/stack.o tgt/queue.o tgt/json.o tgt/exception.o tgt/assertion.o tgt/generator.o tgt/printer.o tgt/filereader.o tgt/model.o tgt/bpetrainer.o tgt/vocabulary.o tgt/tokenizer.o tgt/network.o tgt/activator.o tgt/loss.o tgt/matrix.o tgt/bias.o tgt/vector.o
 
 .PHONY : build clean
 
@@ -23,6 +23,9 @@ clean :
 	 rm -rf $(TARGET) $(TGT)
 
 tgt/memory.o : src/memory/memory.c src/memory/memory.h
+	$(CC) $(CCFLAGES) $< -o $@
+
+tgt/thread.o : src/thread/thread.c src/thread/thread.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/integertype.o : src/datatype/integertype.c src/datatype/integertype.h
@@ -92,6 +95,9 @@ tgt/vector.o : src/network/vector.c src/network/vector.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/logger.o : src/logger/logger.c src/logger/logger.h
+	$(CC) $(CCFLAGES) $< -o $@
+
+tgt/indicator.o : src/indicator/indicator.c src/indicator/indicator.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/command.o : src/command/command.c src/command/command.h
