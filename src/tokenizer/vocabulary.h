@@ -2,11 +2,17 @@ typedef struct Map Map;
 
 typedef struct Word Word;
 
+typedef struct Pair Pair;
+
 typedef struct Symbol Symbol;
+
+typedef struct Occurance Occurance;
+
+typedef struct PairState PairState;
 
 typedef struct Vocabulary Vocabulary;
 
-#define MAX_SYMBOL_LENGTH   64
+#define MAX_SYMBOL_LENGTH   128
 
 struct Symbol {
 
@@ -15,6 +21,35 @@ struct Symbol {
     short length;
 
     char text[MAX_SYMBOL_LENGTH];
+};
+
+struct Pair {
+
+    int leftSymbolId;
+
+    int rightSymbolId;
+
+    int newSymbolId;
+};
+
+struct Occurance {
+
+    Word *word;
+
+    int position;
+};
+
+struct PairState {
+
+    Pair *pair;
+
+    List *occuranceList;
+
+    int frequency;
+
+    int queueIndex;
+
+    void (*addWordOccurance)(PairState *this, Word *word, int position);
 };
 
 struct Word {
@@ -30,17 +65,33 @@ struct Word {
 
 struct Vocabulary {
 
-    int idSequence;
+    void (*addWordToken)(Vocabulary *this, Word *word);
 
-    Symbol *symbols;
+    Word* (*createWordToken)(Vocabulary *this, String *token);
 
-    int symbolCount;
+    bool (*containWordToken)(Vocabulary *this, String *token);
 
-    Map *textSymbolMap;
+    Word* (*getWordByToken)(Vocabulary *this, String *token);
+
+    bool (*trainFinished)(Vocabulary *this);
+
+    void (*processTrain)(Vocabulary *this);
 
     int (*buildCharacterSymbol)(Vocabulary *this, char character);
+
+    void (*printWordStatData)(Vocabulary *this);
 };
 
 Vocabulary* createVocabulary(int maxSymbolCount);
 
-Word* createWord(String *token, Vocabulary *vocabulary); 
+int PairHashCode(Object *object);
+
+bool PairEqualFunc(Object *pair1, Object *pair2);
+
+bool WordEqualFunc(Object *word1, Object *word2);
+
+bool OccuranceEqualFunc(Object *occurance1, Object *occurance2);
+
+bool PairStateEqualFunc(Object *pair1, Object *pair2);
+
+int PairStateCompareFunc(Object *pairState1, Object *pairState2);

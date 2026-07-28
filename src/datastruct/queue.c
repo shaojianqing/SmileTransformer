@@ -23,17 +23,23 @@ typedef struct QueueImpl {
 
 static bool push(Queue *this, Object *object);
 
+static bool adjust(Queue *this, Object *object, int queueIndex);
+
 static Object* offer(Queue *this);
+
+static bool isEmpty(Queue *this);
 
 static int getQueueCount(Queue *this);
 
 static bool resizeQueue(QueueImpl *this);
 
-Queue *createPriorityQueue(int initialCapacity, CompareFunc comparator) {
+Queue *createPriorityQueue(CompareFunc comparator, int initialCapacity) {
     QueueImpl *impl = (QueueImpl*)allocate(sizeof(QueueImpl));
     if (impl != NULL) {
         impl->base.push = push;
         impl->base.offer = offer;
+        impl->base.adjust = adjust;
+         impl->base.isEmpty = isEmpty;
         impl->base.getQueueCount = getQueueCount;
 
         impl->comparator = comparator;
@@ -80,6 +86,10 @@ static bool push(Queue *this, Object *object) {
     return true;
 }
 
+static bool adjust(Queue *this, Object *object, int queueIndex) {
+    return true;
+}
+
 static Object* offer(Queue *this) {
     QueueImpl *thisImpl = (QueueImpl*)this;
     if (thisImpl->currentIndex <= 0) {
@@ -118,6 +128,11 @@ static Object* offer(Queue *this) {
 static int getQueueCount(Queue *this) {
     QueueImpl *thisImpl = (QueueImpl*)this;
     return thisImpl->currentIndex;
+}
+
+static bool isEmpty(Queue *this) {
+    QueueImpl *thisImpl = (QueueImpl*)this;
+    return (thisImpl->currentIndex == 0);
 }
 
 static bool resizeQueue(QueueImpl *this) {

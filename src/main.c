@@ -10,22 +10,25 @@
 #include "command/command.h"
 #include "datastruct/queue.h"
 #include "logger/logger.h"
+#include "datastruct/arraylist.h"
 #include "generator/generator.h"
 #include "exception/exception.h"
 #include "tokenizer/vocabulary.h"
 #include "tokenizer/tokenizer.h"
+#include "tokenizer/bpetrainer.h"
 #include "network/bias.h"
 #include "network/vector.h"
 #include "network/activator.h"
 
 int main(int argc, char **argv) {
 
+    initLoggerConfig();
     initRandomSeed();
     initExceptionStack();
     initActivatorMap();
-    initLoggerConfig();
     initCommandConfig();
     initTokenizerFacility();
+    initBPETrainerFacility();
     
     showNetworkInfo();
     runCommandEvent();

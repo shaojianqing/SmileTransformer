@@ -58,7 +58,6 @@ struct Exception {
 
 #define RuntimeExceptionType                               "RuntimeException"
 #define ValidationExceptionType                            "ValidationException"
-#define MemoryAllocExceptionType                           "MemoryAllocException"
 #define NullPointerExceptionType                           "NullPointerException"
 #define DataIllegalExceptionType                           "DataIllegalException"
 #define FileOperateExceptionType                           "FileOperateException"

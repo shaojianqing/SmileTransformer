@@ -20,8 +20,6 @@ struct FileReaderImpl {
     File *file;
 };
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 static char* readCharString(FileReader *this);
 
 static byte* readByteBuffer(FileReader *this);
@@ -33,16 +31,13 @@ static long long getFileSize(FileReader *this);
 FileReader* createFileReader(const char *filepath, char* mode) {
 
     FileReaderImpl *impl = (FileReaderImpl*)allocate(sizeof(FileReaderImpl));
-    if (impl != NULL) {
-        impl->base.readLine = readLine;
-        impl->base.readByteBuffer = readByteBuffer;
-        impl->base.readCharString = readCharString;
-        impl->base.getFileSize = getFileSize;
+    impl->base.readLine = readLine;
+    impl->base.readByteBuffer = readByteBuffer;
+    impl->base.readCharString = readCharString;
+    impl->base.getFileSize = getFileSize;
 
-        impl->file = fopen(filepath, mode);
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for file reader creation.");
-    }
+    impl->file = fopen(filepath, mode);
+    
     return (FileReader*)impl;
 }
 
@@ -64,7 +59,11 @@ static int readLine(FileReader *this, char *buffer, int maximum) {
     int i = 0;
     while(true) {
         int ch = fgetc(thisImpl->file);
-        if (ch == '\n' || ch == EOF) {
+        if (ch == EOF) {
+            return -1;
+        }
+        
+        if (ch == '\n') {
             break;
         }
 
@@ -81,5 +80,6 @@ static int readLine(FileReader *this, char *buffer, int maximum) {
 }
 
 static long long getFileSize(FileReader *this) {
+    FileReaderImpl *thisImpl = (FileReaderImpl*)this;
     return 0;
 }

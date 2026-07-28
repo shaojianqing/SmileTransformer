@@ -39,28 +39,22 @@ static bool addInner(ArrayList *this, Object *object);
 
 static Exception ValidationException = {ValidationExceptionType};
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 List *createArrayList(EqualFunc equal, int capacity) {
 	if (equal != NULL && capacity > 0) {
 		ArrayList *arrayList = (ArrayList *)malloc(sizeof(ArrayList));
-		if (arrayList!=NULL) {
-			arrayList->base.add = add;
-			arrayList->base.get = get;
-			arrayList->base.remove = remove;
-			arrayList->base.getSize = getSize;
-			arrayList->base.contain = contain;
+		arrayList->base.add = add;
+		arrayList->base.get = get;
+		arrayList->base.remove = remove;
+		arrayList->base.getSize = getSize;
+		arrayList->base.contain = contain;
 
-			arrayList->dataList = malloc(sizeof(Object *)*capacity);
-			memset(arrayList->dataList, 0, sizeof(Object *)*capacity);
-			arrayList->equal = equal;
-			arrayList->capacity = capacity;
-            arrayList->size = 0;
+		arrayList->dataList = malloc(sizeof(Object *)*capacity);
+		memset(arrayList->dataList, 0, sizeof(Object *)*capacity);
+		arrayList->equal = equal;
+		arrayList->capacity = capacity;
+		arrayList->size = 0;
 
-			return (List *)arrayList;
-		} else {
-			throw(&MemoryAllocException, "can not allocate memory for array list creation.");
-		}
+		return (List *)arrayList;
 	} else {
 		throw(&ValidationException, "equal function is null for array list creation.");
 	}

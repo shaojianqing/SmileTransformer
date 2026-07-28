@@ -45,7 +45,7 @@ static void startThread(Thread *this) {
     int status = pthread_create(&thisImpl->tId, NULL, thisImpl->runner, thisImpl->param); 
     if (status != SUCCESS) {
         logger.fatal("can not initialize and start thread with pthread_create funcation!");
-        exit(-1);
+        exit(EXIT_FAILURE);
     }
 }
 

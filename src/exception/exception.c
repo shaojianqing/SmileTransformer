@@ -20,7 +20,7 @@ void initExceptionStack() {
     callFrameStack = createStack(INIT_CALL_STACK_CAPACITY);
     if (callFrameStack == NULL) {
         printMessage(RED, "can not create call frame stack for memory allocation error!");
-        exit(-1);
+        exit(EXIT_FAILURE);
     }
 }
 
@@ -57,6 +57,6 @@ void throwException(Exception *exception, char *message, char *filename, int lin
         longjmp(stackFrame->context, EXCEPTION);
     } else {
         logger.fatal("throw statement is not contained inside the try-catch context!");
-        exit(-1);
+        exit(EXIT_FAILURE);
     }
 }

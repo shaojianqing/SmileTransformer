@@ -42,27 +42,21 @@ static float getValue(Vector *this, int index);
 
 static void setValue(Vector *this, int index, float value);
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 Vector* createVector(int count) {
     VectorImpl *impl = (VectorImpl*)allocate(sizeof(VectorImpl));
-    if (impl != NULL) {
-        impl->base.addBias = addBias;
-        impl->base.addVector = addVector;
-        impl->base.copyVector = copyVector;
-        impl->base.mulScalar = mulScalar;
-        impl->base.mulTensor = mulTensor;
-        impl->base.mulHadamard = mulHadamard;
-        impl->base.mulMatrixVector = mulMatrixVector;
-        impl->base.getElementCount = getElementCount;
-        impl->base.getValue = getValue;
-        impl->base.setValue = setValue;
+    impl->base.addBias = addBias;
+    impl->base.addVector = addVector;
+    impl->base.copyVector = copyVector;
+    impl->base.mulScalar = mulScalar;
+    impl->base.mulTensor = mulTensor;
+    impl->base.mulHadamard = mulHadamard;
+    impl->base.mulMatrixVector = mulMatrixVector;
+    impl->base.getElementCount = getElementCount;
+    impl->base.getValue = getValue;
+    impl->base.setValue = setValue;
 
-        impl->elements = (float *)allocate(sizeof(float)*count);
-        impl->count = count;
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for vector creation.");
-    }
+    impl->elements = (float *)allocate(sizeof(float)*count);
+    impl->count = count;
     return (Vector*)impl;
 }
 

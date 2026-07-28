@@ -9,14 +9,15 @@
 #include "../datatype/datatype.h"
 #include "../datatype/stringtype.h"
 #include "../datastruct/arraylist.h"
-#include "../datastruct/hashmap.h"
+#include "../filesys/filereader.h"
 
 #include "vocabulary.h"
 #include "tokenizer.h"
 #include "bpetrainer.h"
 
-#define MAX_WORD_LENGTH       64
-#define WORD_MAXIMUM_COUNT    5000
+#define READ                  "r"
+#define MAX_WORD_LENGTH       1025
+#define MAX_LINE_LENGTH       2049
 
 typedef struct BPETrainerImpl BPETrainerImpl;
 
@@ -24,11 +25,9 @@ struct BPETrainerImpl {
 
     BPETrainer base;
 
-    Map *wordDataMap;
-
-    List *wordDataList;
-
     Tokenizer *tokenizer;
+
+    Vocabulary *vocabulary;
 };
 
 static bool isCharacter(char character);
@@ -37,45 +36,73 @@ static bool isPunctuation(char character);
 
 static void buildWord(BPETrainer *this, char *buffer, int length);
 
-static void preTrainLine(BPETrainer *this, char *lineBuffer, int limit);
+static void startReadLine(BPETrainer *this, char *filepath);
+
+static void startTrainVocabulary(BPETrainer *this);
 
 static void printWordStat(BPETrainer *this);
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
+static void readLine(BPETrainer *this, char *lineBuffer, int limit);
 
-BPETrainer *constructBPETrainer() {
+static char lineBuffer[MAX_LINE_LENGTH];
+
+static char wordBuffer[MAX_WORD_LENGTH];
+
+static BPETrainer *bpeTrainer;
+
+void initBPETrainerFacility() {
     BPETrainerImpl *impl = (BPETrainerImpl *)allocate(sizeof(BPETrainerImpl));
-    if (impl != NULL) {
-        impl->base.preTrainLine = preTrainLine;
-        impl->base.printWordStat = printWordStat;
+    impl->base.startReadLine = startReadLine;
+    impl->base.startTrainVocabulary = startTrainVocabulary;
+    impl->base.printWordStat = printWordStat;
 
-        impl->tokenizer = getTokenizer();
-        impl->wordDataMap = createHashMap(StringHashCode, StringEqualFun, WORD_MAXIMUM_COUNT);
-        impl->wordDataList = createArrayList(StringEqualFun, WORD_MAXIMUM_COUNT);
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for bpe trainer creation.");
-    }
-    return (BPETrainer*)impl;
+    Tokenizer *tokenizer = getTokenizer();
+    impl->tokenizer = tokenizer;
+    impl->vocabulary = tokenizer->getVocabulary(tokenizer);
+
+    bpeTrainer = (BPETrainer*)impl;
 }
 
-static void preTrainLine(BPETrainer *this, char *lineBuffer, int limit) {
+BPETrainer *getBPETrainer() {
+    return bpeTrainer;
+}
+
+static void startReadLine(BPETrainer *this, char *filepath) {
+    FileReader *fileReader = createFileReader(filepath, READ);
+    while (true) {
+        int readCount = fileReader->readLine(fileReader, lineBuffer, 2048);
+        if (readCount >= 0) {
+            readLine(this, lineBuffer, readCount);
+        } else if (readCount == -1) {
+            break;
+        }
+    }
+}
+
+static void startTrainVocabulary(BPETrainer *this) {
+    BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+
+    vocabulary->processTrain(vocabulary);
+}
+
+static void readLine(BPETrainer *this, char *lineBuffer, int limit) {
 
     int index = 0;
-    char buffer[MAX_WORD_LENGTH];
     for (int i=0;i<limit;++i) {
         char character = lineBuffer[i];
         if (isCharacter(character)) {
-            buffer[index] = character;
+            wordBuffer[index] = character;
             index++;
         } else {
             if (index > 0) {
-                buildWord(this, buffer, index);
+                buildWord(this, wordBuffer, index);
                 index = 0;
             }
 
             if (isPunctuation(character)) {
-                buffer[0] = character;
-                buildWord(this, buffer, 1);
+                wordBuffer[0] = character;
+                buildWord(this, wordBuffer, 1);
             }
         }
     }
@@ -83,42 +110,22 @@ static void preTrainLine(BPETrainer *this, char *lineBuffer, int limit) {
 
 static void printWordStat(BPETrainer *this) {
     BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
-    Map *wordDataMap = thisImpl->wordDataMap;
-    List *wordDataList = thisImpl->wordDataList;
-    int totalTokenCount = wordDataList->getSize(wordDataList);
-    for (int i=0;i<totalTokenCount;++i) {
-        String *token = wordDataList->get(wordDataList, i);
-        Word *word = wordDataMap->get(wordDataMap, token);
-
-        //printf("%s ====> [%d]\n", token->getValue(token), word->frequency);
-    }
-
-    printf("total word count ====> [%d]\n\n", totalTokenCount);
-
-    Tokenizer *tokenizer = thisImpl->tokenizer;
-    Vocabulary *vocabulary = tokenizer->getVocabulary(tokenizer);
-    int totalSymbolCount = vocabulary->idSequence;
-    for (int i=0;i<totalSymbolCount;++i) {
-        Symbol symbol = vocabulary->symbols[i];
-        printf("[symbol id:%d] ====> [%s]\n", symbol.id, symbol.text);
-    }
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+    vocabulary->printWordStatData(vocabulary);
 }
 
 static void buildWord(BPETrainer *this, char *buffer, int length) {
     BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
-    Map *wordDataMap = thisImpl->wordDataMap;
-    List *wordDataList = thisImpl->wordDataList;
-    Tokenizer *tokenizer = thisImpl->tokenizer;
-    String *token = createStringWithRange(buffer, 0, length);
+    Vocabulary *vocabulary = thisImpl->vocabulary;
 
-    if (wordDataMap->containsKey(wordDataMap, token)) {
-        Word *word = wordDataMap->get(wordDataMap, token);
+    String *token = createStringWithRange(buffer, 0, length);
+    if (vocabulary->containWordToken(vocabulary, token)) {
+        Word *word = vocabulary->getWordByToken(vocabulary, token);
         word->frequency++;
         releaseString(token);
     } else {
-        Word *word = tokenizer->buildWord(tokenizer, token);
-        wordDataMap->put(wordDataMap, token, word);
-        wordDataList->add(wordDataList, token);
+        Word *word = vocabulary->createWordToken(vocabulary, token);
+        vocabulary->addWordToken(vocabulary, word);
     }
 }
 

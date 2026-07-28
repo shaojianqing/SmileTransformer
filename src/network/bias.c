@@ -31,29 +31,22 @@ static float getValue(Bias *this, int index);
 
 static void setValue(Bias *this, int index, float value);
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 Bias* createBias(int dimensionCount, Generator generator) {
     BiasImpl *impl = (BiasImpl*)allocate(sizeof(BiasImpl));
-    if (impl != NULL) {
+    impl->base.subBias = subBias;
+    impl->base.copyBias = copyBias;
+    impl->base.getElementCount = getElementCount;
+    impl->base.mulNumber = mulNumber;
+    impl->base.getValue = getValue;
+    impl->base.setValue = setValue;
 
-        impl->base.subBias = subBias;
-        impl->base.copyBias = copyBias;
-        impl->base.getElementCount = getElementCount;
-        impl->base.mulNumber = mulNumber;
-        impl->base.getValue = getValue;
-        impl->base.setValue = setValue;
+    impl->elements = (float *)allocate(sizeof(float)*dimensionCount);
+    impl->count = dimensionCount;
 
-        impl->elements = (float *)allocate(sizeof(float)*dimensionCount);
-        impl->count = dimensionCount;
-
-        if (generator != NULL) {
-            for (int i=0;i<dimensionCount;++i) {
-                impl->elements[i] = generator();
-            }
+    if (generator != NULL) {
+        for (int i=0;i<dimensionCount;++i) {
+            impl->elements[i] = generator();
         }
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for bias creation.");
     }
     return (Bias*)impl;
 }

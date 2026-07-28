@@ -91,20 +91,19 @@ void trainVocabExecutor(Command *command) {
         String *name = getCommandName(command);
         String *parameter = getCommandParam(command);
 
-        FileReader *fileReader = createFileReader(parameter->getValue(parameter), "r");
-        BPETrainer *bpeTrainer = constructBPETrainer();
+        char *filepath = parameter->getValue(parameter);
+        BPETrainer *bpeTrainer = getBPETrainer();
 
         Indicator *indicator = createIndicator();
         indicator->startRunning(indicator, "Start reading tinystories file");
-
-        char buffer[1025];
-        for (int i=0;i<2000000;i++) {
-            int count = fileReader->readLine(fileReader, buffer, 1024);
-            bpeTrainer->preTrainLine(bpeTrainer, buffer, count);
-        }
+        bpeTrainer->startReadLine(bpeTrainer, filepath);
         indicator->stopRunning(indicator, "Finsih reading tinystories file");
 
-        //bpeTrainer->printWordStat(bpeTrainer);
+        indicator->startRunning(indicator, "Start training vocabulary data");
+        bpeTrainer->startTrainVocabulary(bpeTrainer);
+        indicator->stopRunning(indicator, "Finsih training vocabulary data");
+
+        bpeTrainer->printWordStat(bpeTrainer);
     } uncaught {
         Exception *ex = fetchException();
         printMessage(RED, ex->message);

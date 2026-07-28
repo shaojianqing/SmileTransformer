@@ -22,8 +22,6 @@ typedef struct MatrixImpl {
 
 } MatrixImpl;
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 static int getRowCount(Matrix *this);
 
 static int getColumnCount(Matrix *this);
@@ -46,30 +44,27 @@ static int calculateIndex(MatrixImpl *this, int row, int column);
 
 Matrix* createMatrix(int rowCount, int columnCount, Generator generator) {
     MatrixImpl *impl = (MatrixImpl*)allocate(sizeof(MatrixImpl));
-    if (impl != NULL) {
-        impl->base.addMatrix = addMatrix;
-        impl->base.subMatrix = subMatrix;
-        impl->base.getRowCount = getRowCount;
-        impl->base.getColumnCount = getColumnCount;
-        impl->base.mulVector = mulVector;
-        impl->base.mulMatrix = mulMatrix;
-        impl->base.mulNumber = mulNumber;
-        impl->base.getValue = getValue;
-        impl->base.setValue = setValue;
+    impl->base.addMatrix = addMatrix;
+    impl->base.subMatrix = subMatrix;
+    impl->base.getRowCount = getRowCount;
+    impl->base.getColumnCount = getColumnCount;
+    impl->base.mulVector = mulVector;
+    impl->base.mulMatrix = mulMatrix;
+    impl->base.mulNumber = mulNumber;
+    impl->base.getValue = getValue;
+    impl->base.setValue = setValue;
 
-        impl->rowCount = rowCount;
-        impl->columnCount = columnCount;
-        impl->data = (float *)allocate(sizeof(float)*rowCount*columnCount);
-        
-        if (generator != NULL) {
-            int totalCount = rowCount*columnCount;
-            for (int i=0;i<totalCount;++i) {
-                impl->data[i] = generator();
-            }
+    impl->rowCount = rowCount;
+    impl->columnCount = columnCount;
+    impl->data = (float *)allocate(sizeof(float)*rowCount*columnCount);
+    
+    if (generator != NULL) {
+        int totalCount = rowCount*columnCount;
+        for (int i=0;i<totalCount;++i) {
+            impl->data[i] = generator();
         }
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for matrix creation.");
     }
+    
     return (Matrix*)impl;
 }
 

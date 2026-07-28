@@ -21,18 +21,12 @@ static int getValue(Integer *this);
 
 static void setValue(Integer *this, int value);
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 Integer* createInteger(int value) {
     IntegerImpl *impl = (IntegerImpl*)allocate(sizeof(IntegerImpl));
-    if (impl != NULL) {
-        impl->base.getValue = getValue;
-        impl->base.setValue = setValue;
+    impl->base.getValue = getValue;
+    impl->base.setValue = setValue;
 
-        impl->value = value;
-    } else {
-        throw(&MemoryAllocException, "can not allocate memory for integer creation.");
-    }
+    impl->value = value;
     return (Integer*)impl;
 }
 

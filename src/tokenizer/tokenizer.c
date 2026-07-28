@@ -3,11 +3,12 @@
 
 #include "../common/common.h"
 #include "../common/constant.h"
+#include "../memory/memory.h"
 #include "../exception/exception.h"
 #include "../exception/assertion.h"
 #include "../datatype/datatype.h"
 #include "../datatype/stringtype.h"
-#include "../memory/memory.h"
+#include "../datastruct/arraylist.h"
 
 #include "vocabulary.h"
 #include "tokenizer.h"
@@ -29,20 +30,14 @@ static Vocabulary* getVocabulary(Tokenizer *this);
 
 static Word* buildWord(Tokenizer *this, String *token);
 
-static Exception MemoryAllocException = {MemoryAllocExceptionType};
-
 void initTokenizerFacility() {
     if (tokenizer == NULL) {
        TokenizerImpl *tokenizerImpl = (TokenizerImpl*)allocate(sizeof(TokenizerImpl));
-       if (tokenizerImpl != NULL) {
-           tokenizerImpl->base.buildWord = buildWord;
-           tokenizerImpl->base.getVocabulary = getVocabulary;
+        tokenizerImpl->base.buildWord = buildWord;
+        tokenizerImpl->base.getVocabulary = getVocabulary;
 
-           tokenizerImpl->vocabulary = createVocabulary(MAX_VOCABULARY_COUNT);
-           tokenizer = (Tokenizer*)tokenizerImpl;
-       } else {
-            throw(&MemoryAllocException, "can not allocate memory for tokenizer creation.");
-       }
+        tokenizerImpl->vocabulary = createVocabulary(MAX_VOCABULARY_COUNT);
+        tokenizer = (Tokenizer*)tokenizerImpl;
     }
 }
 
@@ -58,5 +53,5 @@ static Vocabulary* getVocabulary(Tokenizer *this) {
 static Word* buildWord(Tokenizer *this, String *token) {
     TokenizerImpl *thisImpl = (TokenizerImpl*)this;
     Vocabulary *vocabulary = thisImpl->vocabulary;
-    return createWord(token, vocabulary);
+    return vocabulary->createWordToken(vocabulary, token);
 }

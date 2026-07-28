@@ -23,10 +23,6 @@
 #define ERROR_TITLE        "[ERROR]"
 #define FATAL_TITLE        "[FATAL]"
 
-Logger logger;
-
-static FILE *logFile = NULL;
-
 static int logLevel = INFO_LEVEL;
 
 static void debug(const char *format, ...);
@@ -41,12 +37,16 @@ static void fatal(const char *format, ...);
 
 static void log(const char *level, const char *message);
 
+Logger logger;
+
+static FILE *logFile = NULL;
+
 void initLoggerConfig() {
 
     char *logFilename = getenv(LOG_FILE_NAME);
     if (logFilename == NULL) {
         printMessage(RED, "log filename has not been set, please set it via environment variable^+^");
-        exit(-1);
+        exit(EXIT_FAILURE);
     }
 
     logFile = fopen(logFilename, "a");
