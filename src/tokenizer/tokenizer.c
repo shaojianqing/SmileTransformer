@@ -111,7 +111,7 @@ static List* preTokenize(Tokenizer *this, char *inputText) {
             wordBuffer[index] = character;
             index++;
         } else if (isPunctuation(character)) {
-            if (state == WORD) {
+            if (state == WORD || state == SPACE_PREFIX) {
                 String *word = createStringWithRange(wordBuffer, 0, index);
                 wordList->add(wordList, word);
                 index = 0;
@@ -123,7 +123,7 @@ static List* preTokenize(Tokenizer *this, char *inputText) {
             index = 0;
         }
 
-        if (i==limit-1) {
+        if (i==limit-1 && index>0) {
             String *word = createStringWithRange(wordBuffer, 0, index);
             wordList->add(wordList, word);
             index = 0;

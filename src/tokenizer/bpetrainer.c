@@ -114,7 +114,7 @@ static void readLine(BPETrainer *this, char *lineBuffer, int limit) {
             wordBuffer[index] = character;
             index++;
         } else if (isPunctuation(character)) {
-            if (state == WORD) {
+            if (state == WORD || state == SPACE_PREFIX) {
                 buildWord(this, wordBuffer, index);
                 index = 0;
             }
@@ -124,7 +124,7 @@ static void readLine(BPETrainer *this, char *lineBuffer, int limit) {
             index = 0;
         }
 
-        if (i==limit-1) {
+        if (i==limit-1 && index>0) {
             buildWord(this, wordBuffer, index);
             index = 0;
         }
