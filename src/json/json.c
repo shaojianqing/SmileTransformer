@@ -1555,6 +1555,34 @@ Json* getJsonObjectItemCaseSensitive(const Json *object, const char *string) {
     return getObjectItem(object, string, true);
 }
 
+Json* getPrev(Json *object) {
+    if (object == NULL) {
+        return NULL;
+    }
+    return object->prev;
+}
+
+Json* getNext(Json *object) {
+    if (object == NULL) {
+        return NULL;
+    }
+    return object->next;
+}
+
+Json* getChild(Json *object) {
+    if (object == NULL) {
+        return NULL;
+    }
+    return object->child;
+}
+
+char* getString(Json *object) {
+    if (object == NULL) {
+        return NULL;
+    }
+    return object->string;
+}
+
 JsonBool hasJsonObjectItem(const Json *object, const char *string) {
     return getJsonObjectItem(object, string) ? 1 : 0;
 }

@@ -27,6 +27,8 @@ static int getSize(List *this);
 
 static bool add(List *this, Object *object);
 
+static bool addAll(List *this, List *list);
+
 static Object* get(List *this, int index);
 
 static bool remove(List *this, Object *object);
@@ -44,6 +46,7 @@ List *createArrayList(EqualFunc equal, int capacity) {
 		ArrayList *arrayList = (ArrayList *)malloc(sizeof(ArrayList));
 		arrayList->base.add = add;
 		arrayList->base.get = get;
+		arrayList->base.addAll = addAll;
 		arrayList->base.remove = remove;
 		arrayList->base.getSize = getSize;
 		arrayList->base.contain = contain;
@@ -84,6 +87,22 @@ static bool add(List *this, Object *object) {
 			expandArrayList(arrayList);
 		}
 		addInner(arrayList, object);
+		return true;
+	}
+	return false;
+}
+
+static bool addAll(List *this, List *list) {
+	if (list == NULL) {
+		return false;
+	}
+
+	if (this != NULL) {
+		int count = list->getSize(list);
+		for (int i=0;i<count;++i) {
+			Object *element = list->get(list, i);
+			this->add(this, element);
+		}
 		return true;
 	}
 	return false;

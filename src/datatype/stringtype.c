@@ -150,12 +150,12 @@ static String* catString(String *this, String *string) {
                 long totalLength = thisImpl->length + stringImpl->length;
 				char *newValue = malloc(totalLength + 1);
 				memcpy(newValue, thisImpl->value, thisImpl->length);
-				memcpy(newValue + stringImpl->length, stringImpl->value, stringImpl->length);
+				memcpy(newValue + thisImpl->length, stringImpl->value, stringImpl->length);
 				newValue[totalLength] = '\0';
 
 				newImpl->value = newValue;
 				newImpl->length = totalLength;
-				return (String*)newImpl;
+				return (String *)newImpl;
 			}
 		}
 	}

@@ -75,9 +75,19 @@ struct Vocabulary {
 
     bool (*trainFinished)(Vocabulary *this);
 
-    void (*processTrain)(Vocabulary *this);
+    void (*startProcessTrain)(Vocabulary *this);
 
-    int (*buildCharacterSymbol)(Vocabulary *this, char character);
+    void (*saveVocabulary)(Vocabulary *this, char *filepath);
+
+    void (*loadVocabulary)(Vocabulary *this, char *filepath);
+
+    void (*saveMergeRule)(Vocabulary *this, char *filepath);
+
+    void (*loadMergeRule)(Vocabulary *this, char *filepath);
+
+    List* (*encodeTokenize)(Vocabulary *this, String *text);
+
+    String* (*decodeTokenize)(Vocabulary *this, List *tokenIdList);
 
     void (*printWordStatData)(Vocabulary *this);
 };

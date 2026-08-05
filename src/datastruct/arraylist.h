@@ -5,6 +5,8 @@ struct List {
 
 	bool (*add)(List *this, Object *object);
 
+	bool (*addAll)(List *this, List *list);
+
 	Object* (*get)(List *this, int index);
 
 	bool (*remove)(List *this, Object *object);

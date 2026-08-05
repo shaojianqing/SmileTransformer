@@ -9,6 +9,8 @@ struct Integer {
 
 Integer* createInteger(int value);
 
+void releaseInteger(Integer *integer);
+
 int IntegerHashCode(Object *integer);
 
 bool IntegerEqualFun(Object *integer1, Object *intege2);

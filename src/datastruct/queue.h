@@ -1,15 +1,17 @@
 typedef struct Queue Queue;
+
 struct Queue {
 
-    bool (*push)(Queue *this, Object *object);
+    int (*push)(Queue *this, Object *object);
 
-    bool (*adjust)(Queue *this, Object *object, int queueIndex);
+    Object* (*poll)(Queue *this);
 
-    Object* (*offer)(Queue *this);
+    bool (*adjust)(Queue *this, Object *object);
 
     bool (*isEmpty)(Queue *this);
 
     int (*getQueueCount)(Queue *this);
 };
 
-Queue *createPriorityQueue(CompareFunc comparator, int initialCapacity);
+Queue *createIndexedPriorityQueue(CompareFunc comparator, 
+                                  IndexGetter indexGetter, IndexSetter indexSetter, int initialCapacity);

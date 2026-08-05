@@ -62,6 +62,14 @@ const char* getJsonErrorPtr(void);
 char* getJsonStringValue(const Json *item);
 double getJsonNumberValue(const Json *item);
 
+/* Get json item from the linked list */
+Json* getPrev(Json *object);
+Json* getNext(Json *object);
+Json* getChild(Json *object);
+
+/* Get the string field from the json object */
+char* getString(Json *object);
+
 /* These functions check the type of an item */
 JsonBool isJsonInvalid(const Json *item);
 JsonBool isJsonFalse(const Json *item);

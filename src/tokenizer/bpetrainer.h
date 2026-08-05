@@ -6,6 +6,14 @@ struct BPETrainer {
 
     void (*startTrainVocabulary)(BPETrainer *this);
 
+    bool (*saveVocabulary)(BPETrainer *this, char *filepath);
+
+    bool (*loadVocabulary)(BPETrainer *this, char *filepath);
+
+    bool (*saveMergeRule)(BPETrainer *this, char *filepath);
+
+    bool (*loadMergeRule)(BPETrainer *this, char *filepath);
+
     void (*printWordStat)(BPETrainer *this);
 };
 

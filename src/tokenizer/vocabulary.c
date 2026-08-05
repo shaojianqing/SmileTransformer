@@ -6,8 +6,12 @@
 #include "../common/constant.h"
 #include "../memory/memory.h"
 #include "../logger/logger.h"
+#include "../json/json.h"
+#include "../filesys/filereader.h"
+#include "../filesys/filewriter.h"
 #include "../exception/exception.h"
 #include "../exception/assertion.h"
+#include "../printer/printer.h"
 #include "../datatype/datatype.h"
 #include "../datatype/integertype.h"
 #include "../datatype/stringtype.h"
@@ -15,12 +19,16 @@
 #include "../datastruct/hashmap.h"
 #include "../datastruct/queue.h"
 
+#include "tokenutils.h"
+#include "mergerule.h"
 #include "vocabulary.h"
 
 #define UNDEFINED_SYMBOL_ID   -1
 
-#define WORD_MAXIMUM_COUNT    50000
-#define PAIR_WORD_INIT_COUNT  1000
+#define WORD_MAXIMUM_COUNT              50000
+#define PAIR_WORD_INIT_COUNT            1000
+#define MAX_DECODE_BUFFER_LENGTH        4096
+#define MAX_MERGE_RULE_LENGTH           256
 
 typedef struct VocabularyImpl VocabularyImpl;
 
@@ -51,6 +59,10 @@ struct VocabularyImpl {
     Map *pairStateMap;
 
     Queue *pairStateQueue;
+
+    List *mergeRuleList;
+
+    Map *mergeRuleMap;
 };
 
 extern Logger logger;
@@ -65,11 +77,25 @@ static Word* getWordByToken(Vocabulary *this, String *token);
 
 static bool trainFinished(Vocabulary *this);
 
-static void processTrain(Vocabulary *this);
+static void startProcessTrain(Vocabulary *this);
+
+static void saveVocabulary(Vocabulary *this, char *filepath);
+
+static void loadVocabulary(Vocabulary *this, char *filepath);
+
+static void saveMergeRule(Vocabulary *this, char *filepath);
+
+static void loadMergeRule(Vocabulary *this, char *filepath);
+
+static List* encodeTokenize(Vocabulary *this, String *text);
+
+static String* decodeTokenize(Vocabulary *this, List *tokenIdList);
 
 static void buildSymbolPairState(Vocabulary *this);
 
 static void trainSymbolPairState(Vocabulary *this);
+
+static void performWordSymbolMerge(Vocabulary *this, Word *word);
 
 static int buildCharacterSymbol(Vocabulary *this, char character);
 
@@ -79,11 +105,17 @@ static void printWordStatData(Vocabulary *this);
 
 static void addWordOccurance(PairState *this, Word *word, int position);
 
+static MergeRule* parseMergeRule(Vocabulary *this, int rank, char *buffer, int maxBufferSize);
+
 static void updateWordSymbolIncreament(Vocabulary *this, Occurance *occurance, PairState *pairState);
 
 static Pair* createSymbolPair(int leftSymbolId, int rightSymbolId);
 
 static PairState* createSymbolPairState(Pair *pair);
+
+static int PairStateIndexGetter(Object *obj);
+
+static void PairStateIndexSetter(Object *obj, int index);
 
 static void releasePairState(PairState *pairState);
 
@@ -94,8 +126,13 @@ Vocabulary* createVocabulary(int maxSymbolCount) {
     impl->base.containWordToken = containWordToken;
     impl->base.getWordByToken = getWordByToken;
     impl->base.trainFinished = trainFinished;
-    impl->base.processTrain = processTrain;
-    impl->base.buildCharacterSymbol = buildCharacterSymbol;
+    impl->base.startProcessTrain = startProcessTrain;
+    impl->base.loadVocabulary = loadVocabulary;
+    impl->base.saveVocabulary = saveVocabulary;
+    impl->base.loadMergeRule = loadMergeRule;
+    impl->base.saveMergeRule = saveMergeRule;
+    impl->base.encodeTokenize = encodeTokenize;
+    impl->base.decodeTokenize = decodeTokenize;
     impl->base.printWordStatData = printWordStatData;
 
     impl->idSequence = 0;
@@ -107,11 +144,14 @@ Vocabulary* createVocabulary(int maxSymbolCount) {
     impl->tokenDataList = createArrayList(StringEqualFun, WORD_MAXIMUM_COUNT);
     impl->wordDataList = createArrayList(WordEqualFunc, WORD_MAXIMUM_COUNT);
     impl->wordDataMap = createHashMap(StringHashCode, StringEqualFun, WORD_MAXIMUM_COUNT);
+    impl->mergeRuleList = createArrayList(MergeRuleEqualFunc, maxSymbolCount);
+    impl->mergeRuleMap = createHashMap(PairHashCode, PairEqualFunc, maxSymbolCount);
 
     impl->pairDataList = createArrayList(PairEqualFunc, maxSymbolCount);
     impl->pairStateList = createArrayList(PairStateEqualFunc, maxSymbolCount);
     impl->pairStateMap = createHashMap(PairHashCode, PairEqualFunc, maxSymbolCount);
-    impl->pairStateQueue = createPriorityQueue(PairStateCompareFunc, maxSymbolCount);
+    impl->pairStateQueue = createIndexedPriorityQueue(PairStateCompareFunc, 
+                                                      PairStateIndexGetter, PairStateIndexSetter, maxSymbolCount);
 
     return (Vocabulary*)impl;
 }
@@ -139,7 +179,7 @@ static Word* createWordToken(Vocabulary *this, String *token) {
 
     for (int i=0;i<symbolCount;++i) {
         char character = tokenValue[i];
-        word->symbolIds[i] = this->buildCharacterSymbol(this, character);
+        word->symbolIds[i] = buildCharacterSymbol(this, character);
     }
 
     return word;
@@ -165,9 +205,190 @@ static bool trainFinished(Vocabulary *this) {
             pairStateQueue->isEmpty(pairStateQueue));
 }
 
-static void processTrain(Vocabulary *this) {
+static void startProcessTrain(Vocabulary *this) {
     buildSymbolPairState(this);
     trainSymbolPairState(this);
+}
+
+static void saveVocabulary(Vocabulary *this, char *filepath) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+
+    Json *vocabularyItem = createJsonObject();
+    for (int i=0;i<thisImpl->symbolCount;++i) {
+        Symbol symbol = thisImpl->symbols[i];
+        Json *symbolIdItem = createJsonNumber(symbol.id);
+        addJsonItemToObject(vocabularyItem, symbol.text, symbolIdItem);
+    }
+
+    char *vocabularyJson = printJson(vocabularyItem);
+    deleteJson(vocabularyItem);
+
+    FileWriter *fileWriter = createFileWriter(filepath, "w");
+    fileWriter->writeStringBuffer(fileWriter, vocabularyJson);
+    cloaseFileWriter(fileWriter);
+
+    printMessage(WHITE, "Save vocabulary content successfully!");
+}
+
+static void loadVocabulary(Vocabulary *this, char *filepath) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+    Map* textSymbolMap = thisImpl->textSymbolMap;
+
+    FileReader *fileReader = createFileReader(filepath, "r");
+    char *content = fileReader->readCharString(fileReader);
+    closeFileReader(fileReader);
+    Json *vocabularyJson = parseJson(content);
+    release(content);
+
+    Json *element = getChild(vocabularyJson);
+    while(element != NULL) {
+        char *name = getString(element);
+        int index = (int)getJsonNumberValue(element);
+        thisImpl->symbols[index].id = index;
+        thisImpl->symbols[index].length = strlen(name);
+        strcpy(thisImpl->symbols[index].text, name);
+        thisImpl->symbolCount++;
+
+        String *symbolText = createString(thisImpl->symbols[index].text);
+        Integer *symbolId = createInteger(thisImpl->symbols[index].id);
+        textSymbolMap->put(textSymbolMap, symbolText, symbolId);
+
+        element = getNext(element);
+    }
+    deleteJson(vocabularyJson);
+    printMessage(WHITE, "Load vocabulary content successfully!");
+}
+
+static void saveMergeRule(Vocabulary *this, char *filepath) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+    List* mergeRuleList = thisImpl->mergeRuleList;
+    Symbol *symbolList = thisImpl->symbols;
+
+    FileWriter *fileWriter = createFileWriter(filepath, "w");
+
+    int mergeRuleCount = mergeRuleList->getSize(mergeRuleList);
+    for (int i=0;i<mergeRuleCount;++i) {
+        MergeRule *mergeRule = mergeRuleList->get(mergeRuleList, i);
+        Symbol leftSymbol = symbolList[mergeRule->leftSymbolId];
+        Symbol rightSymbol = symbolList[mergeRule->rightSymbolId];
+
+        fileWriter->printfFile(fileWriter, "%s\t%s\n", leftSymbol.text, rightSymbol.text);
+    }
+    cloaseFileWriter(fileWriter);
+    printMessage(WHITE, "Save merge rule content successfully!");
+}
+
+static void loadMergeRule(Vocabulary *this, char *filepath) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+    if (thisImpl->symbolCount == 0) {
+        printMessage(RED, "Symbol has not been loaded yet, can not load merge rule currently!");
+        return;
+    }
+
+    List *mergeRuleList = thisImpl->mergeRuleList;
+    Map *mergeRuleMap = thisImpl->mergeRuleMap;
+
+    FileReader *fileReader = createFileReader(filepath, "r");
+    char lineBuffer[MAX_MERGE_RULE_LENGTH];
+    int rank = 0;
+    while (true) {
+        int readCount = fileReader->readLine(fileReader, lineBuffer, 256);
+        if (readCount >= 0) {
+            MergeRule *mergeRule = parseMergeRule(this, rank, lineBuffer, readCount);
+            Pair *pair = createSymbolPair(mergeRule->leftSymbolId, mergeRule->rightSymbolId);
+            mergeRuleList->add(mergeRuleList, mergeRule);
+            mergeRuleMap->put(mergeRuleMap, pair, mergeRule);
+        } else if (readCount == -1) {
+            break;
+        }
+        rank++;
+    }
+    closeFileReader(fileReader);
+    printMessage(WHITE, "Load merge rule content successfully!");
+}
+
+static MergeRule* parseMergeRule(Vocabulary *this, int rank, char *buffer, int maxBufferSize) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+    Map *textSymbolMap = thisImpl->textSymbolMap;
+
+    char textBuffer[MAX_MERGE_RULE_LENGTH];
+    String *leftSymbolText = NULL;
+    String *rightSymbolText = NULL;
+
+    int index = 0;
+    for (int i=0;i<=maxBufferSize;++i) {
+        if (isCharacter(buffer[i]) || buffer[i] == ' ') {
+            textBuffer[index] = buffer[i];
+            index++;
+        } else if (buffer[i] == '\t') {
+            textBuffer[index] = '\0';
+            leftSymbolText = createString(textBuffer);
+            index = 0;
+        } else if (buffer[i] == '\0') {
+            textBuffer[index] = '\0';
+            rightSymbolText = createString(textBuffer);
+            index = 0;
+            break;
+        } else if (buffer[i] == '#') {
+            continue;
+        }
+    }
+
+    String *newSymbolText = leftSymbolText->catString(leftSymbolText, rightSymbolText);
+
+    Integer *leftSymbolId = textSymbolMap->get(textSymbolMap, leftSymbolText);
+    Integer *rightSymbolId = textSymbolMap->get(textSymbolMap, rightSymbolText);
+    Integer *newSymbolId = textSymbolMap->get(textSymbolMap, newSymbolText);
+
+    releaseString(leftSymbolText);
+    releaseString(rightSymbolText);
+    releaseString(newSymbolText);
+
+    MergeRule *mergeRule = createMergeRule(rank, leftSymbolId->getValue(leftSymbolId), rightSymbolId->getValue(rightSymbolId));
+    mergeRule->newSymbolId = newSymbolId->getValue(newSymbolId);
+
+    return mergeRule;
+}
+
+static List* encodeTokenize(Vocabulary *this, String *text) {
+    Word *word = this->createWordToken(this, text);
+    List* symbolIdList = createArrayList(IntegerEqualFun, 64);
+
+    performWordSymbolMerge(this, word);
+
+    int symbolCount = word->symbolCount;
+    for (int i=0;i<symbolCount;++i) {
+        Integer *symbolId = createInteger(word->symbolIds[i]);
+        symbolIdList->add(symbolIdList, symbolId);
+    }
+    return symbolIdList;
+}
+
+static String* decodeTokenize(Vocabulary *this, List *tokenList) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+
+    int decodeIndex = 0;
+    char decodeBuffer[MAX_DECODE_BUFFER_LENGTH];
+    int tokenCount = tokenList->getSize(tokenList);
+    for (int i=0;i<tokenCount;++i) {
+        Integer *tokenId = tokenList->get(tokenList, i);
+        int tokenIndex = tokenId->getValue(tokenId);
+        Symbol symbol = thisImpl->symbols[tokenIndex];
+
+        for (int j=0;j<symbol.length;++j) {
+            decodeBuffer[decodeIndex] = symbol.text[j];
+            if (decodeIndex == MAX_DECODE_BUFFER_LENGTH) {
+                break;
+            }
+            decodeIndex++;
+        }
+
+        if (decodeIndex == MAX_DECODE_BUFFER_LENGTH) {
+            break;
+        }
+    }
+
+    return createStringWithRange(decodeBuffer, 0, decodeIndex);
 }
 
 static void buildSymbolPairState(Vocabulary *this) {
@@ -175,6 +396,8 @@ static void buildSymbolPairState(Vocabulary *this) {
     List *wordDataList = thisImpl->wordDataList;
     List *pairDataList = thisImpl->pairDataList;
     List *pairStateList = thisImpl->pairStateList;
+    List *mergeRuleList = thisImpl->mergeRuleList;
+
     Map *pairStateMap = thisImpl->pairStateMap;
     Queue *pairStateQueue = thisImpl->pairStateQueue;
 
@@ -194,11 +417,11 @@ static void buildSymbolPairState(Vocabulary *this) {
 
                 pairDataList->add(pairDataList, symbolPair);
                 pairStateList->add(pairStateList, symbolPairState);
-                symbolPairState->queueIndex = pairStateQueue->push(pairStateQueue, symbolPairState);
+                pairStateQueue->push(pairStateQueue, symbolPairState);
             } else {
                 PairState *symbolPairState = pairStateMap->get(pairStateMap, symbolPair);
                 symbolPairState->addWordOccurance(symbolPairState, word, j);
-                pairStateQueue->adjust(pairStateQueue, symbolPairState, symbolPairState->queueIndex);
+                pairStateQueue->adjust(pairStateQueue, symbolPairState);
 
                 release(symbolPair);
             }
@@ -214,7 +437,7 @@ static void trainSymbolPairState(Vocabulary *this) {
     List *pairStateList = thisImpl->pairStateList;
 
     while(!this->trainFinished(this)) {
-        PairState *symbolPairState = pairStateQueue->offer(pairStateQueue);
+        PairState *symbolPairState = pairStateQueue->poll(pairStateQueue);
         if (symbolPairState != NULL) {
             int newSymbolId = buildPairSymbol(this, symbolPairState);
             if (newSymbolId >= 0) {
@@ -267,6 +490,7 @@ static int buildCharacterSymbol(Vocabulary *this, char character) {
 static int buildPairSymbol(Vocabulary *this, PairState *pairState) {
     VocabularyImpl *thisImpl = (VocabularyImpl*)this;
     Map *textSymbolMap = thisImpl->textSymbolMap;
+    List *mergeRuleList = thisImpl->mergeRuleList;
 
     Pair *symbolPair = pairState->pair;
     int leftSymbolId = symbolPair->leftSymbolId;
@@ -294,6 +518,11 @@ static int buildPairSymbol(Vocabulary *this, PairState *pairState) {
     String *pairString = createString(buffer);
     textSymbolMap->put(textSymbolMap, pairString, newSymbolId);
 
+    int rank = mergeRuleList->getSize(mergeRuleList);
+    MergeRule *mergeRule = createMergeRule(rank, leftSymbolId, rightSymbolId);
+    mergeRule->newSymbolId = newSymbolId->getValue(newSymbolId);
+    mergeRuleList->add(mergeRuleList, mergeRule);
+
     thisImpl->symbolCount++;
     thisImpl->idSequence++;
 
@@ -305,22 +534,19 @@ static int buildPairSymbol(Vocabulary *this, PairState *pairState) {
 
 static void printWordStatData(Vocabulary *this) {
     VocabularyImpl *thisImpl = (VocabularyImpl*)this;
-    Map *wordDataMap = thisImpl->wordDataMap;
-    List *tokenDataList = thisImpl->tokenDataList;
-    int totalTokenCount = tokenDataList->getSize(tokenDataList);
-    for (int i=0;i<totalTokenCount;++i) {
-        String *token = tokenDataList->get(tokenDataList, i);
-        Word *word = wordDataMap->get(wordDataMap, token);
 
-        printf("%s ====> [%d]\n", token->getValue(token), word->frequency);
-    }
-
-    printf("\ntotal word count ====> [%d]\n\n", totalTokenCount);
-
-    int totalSymbolCount = thisImpl->idSequence;
+    int totalSymbolCount = thisImpl->symbolCount;
     for (int i=0;i<totalSymbolCount;++i) {
         Symbol symbol = thisImpl->symbols[i];
         printf("[symbol id:%d] ====> [%s]\n", symbol.id, symbol.text);
+    }
+
+    List *mergeRuleList = thisImpl->mergeRuleList;
+    int totalRuleCount = mergeRuleList->getSize(mergeRuleList);
+    for (int i=0;i<totalRuleCount;++i) {
+        MergeRule *mergeRule = mergeRuleList->get(mergeRuleList, i);
+        printf("[merge rule rank:%d] ====> [leftSymbolId:%d, rightSymbolId:%d, newSymbolId:%d]\n", 
+            mergeRule->rank, mergeRule->leftSymbolId, mergeRule->rightSymbolId, mergeRule->newSymbolId);
     }
 }
 
@@ -359,7 +585,6 @@ static void updateWordSymbolIncreament(Vocabulary *this, Occurance *occurance, P
     Map *pairStateMap = thisImpl->pairStateMap;
     List *pairStateList = thisImpl->pairStateList;
 
-
     Word *word = occurance->word;
     Pair *pair = pairState->pair;
     for (int i=0;i<word->symbolCount-1;i++) {
@@ -376,16 +601,16 @@ static void updateWordSymbolIncreament(Vocabulary *this, Occurance *occurance, P
             if (!pairStateMap->containsKey(pairStateMap, leftNewPair)) {
                 PairState *leftNewPairState = createSymbolPairState(leftNewPair);
                 leftNewPairState->addWordOccurance(leftNewPairState, word, i-1);
-
+                
                 pairDataList->add(pairDataList, leftNewPair);
                 pairStateList->add(pairStateList, leftNewPairState);
                 pairStateMap->put(pairStateMap, leftNewPair, leftNewPairState);
-                leftNewPairState->queueIndex = pairStateQueue->push(pairStateQueue, leftNewPairState);
+                pairStateQueue->push(pairStateQueue, leftNewPairState);
             } else {
                 PairState *leftNewPairState = pairStateMap->get(pairStateMap, leftNewPair);
                 leftNewPairState->addWordOccurance(leftNewPairState, word, i-1);
 
-                pairStateQueue->adjust(pairStateQueue, leftNewPairState, leftNewPairState->queueIndex);
+                pairStateQueue->adjust(pairStateQueue, leftNewPairState);
                 release(leftNewPair);
             }
         }
@@ -395,18 +620,40 @@ static void updateWordSymbolIncreament(Vocabulary *this, Occurance *occurance, P
             if (!pairStateMap->containsKey(pairStateMap, rightNewPair)) {
                 PairState *rightNewPairState = createSymbolPairState(rightNewPair);
                 rightNewPairState->addWordOccurance(rightNewPairState, word, i);
-
+                            
                 pairDataList->add(pairDataList, rightNewPair);
                 pairStateList->add(pairStateList, rightNewPairState);
                 pairStateMap->put(pairStateMap, rightNewPair, rightNewPairState);
-                rightNewPairState->queueIndex = pairStateQueue->push(pairStateQueue, rightNewPairState);
+                pairStateQueue->push(pairStateQueue, rightNewPairState);
             } else {
                 PairState *rightNewPairState = pairStateMap->get(pairStateMap, rightNewPair);
                 rightNewPairState->addWordOccurance(rightNewPairState, word, i);
 
-                pairStateQueue->adjust(pairStateQueue, rightNewPairState, rightNewPairState->queueIndex);
+                pairStateQueue->adjust(pairStateQueue, rightNewPairState);
                 release(rightNewPair);
             }
+        }
+    }
+}
+
+static void performWordSymbolMerge(Vocabulary *this, Word *word) {
+    VocabularyImpl *thisImpl = (VocabularyImpl*)this;
+    Map *mergeRuleMap = thisImpl->mergeRuleMap;
+
+    for (int i=0;i<word->symbolCount-1;) {
+        int leftSymbolId = word->symbolIds[i];
+        int rightSymbolId = word->symbolIds[i+1];
+
+        Pair *pair = createSymbolPair(leftSymbolId, rightSymbolId);
+        MergeRule *mergeRule = mergeRuleMap->get(mergeRuleMap, pair);
+        if (mergeRule != NULL) {
+            word->symbolIds[i] = mergeRule->newSymbolId;
+            for (int j=i+1;j<word->symbolCount-1;++j) {
+                word->symbolIds[j] = word->symbolIds[j+1];
+            }
+            word->symbolCount--;
+        } else {
+            ++i;
         }
     }
 }
@@ -543,4 +790,14 @@ int PairStateCompareFunc(Object *object1, Object *object2) {
     }
 
     return 0;
+}
+
+static int PairStateIndexGetter(Object *obj) {
+    PairState *pairState = (PairState*)obj;
+    return pairState->queueIndex;
+}
+
+static void PairStateIndexSetter(Object *obj, int index) {
+    PairState *pairState = (PairState*)obj;
+    pairState->queueIndex = index;
 }

@@ -11,6 +11,7 @@
 #include "../datastruct/arraylist.h"
 #include "../filesys/filereader.h"
 
+#include "tokenutils.h"
 #include "vocabulary.h"
 #include "tokenizer.h"
 #include "bpetrainer.h"
@@ -30,15 +31,19 @@ struct BPETrainerImpl {
     Vocabulary *vocabulary;
 };
 
-static bool isCharacter(char character);
-
-static bool isPunctuation(char character);
-
 static void buildWord(BPETrainer *this, char *buffer, int length);
 
 static void startReadLine(BPETrainer *this, char *filepath);
 
 static void startTrainVocabulary(BPETrainer *this);
+
+static bool saveVocabulary(BPETrainer *this, char *filepath);
+
+static bool loadVocabulary(BPETrainer *this, char *filepath);
+
+static bool saveMergeRule(BPETrainer *this, char *filepath);
+
+static bool loadMergeRule(BPETrainer *this, char *filepath);
 
 static void printWordStat(BPETrainer *this);
 
@@ -54,6 +59,10 @@ void initBPETrainerFacility() {
     BPETrainerImpl *impl = (BPETrainerImpl *)allocate(sizeof(BPETrainerImpl));
     impl->base.startReadLine = startReadLine;
     impl->base.startTrainVocabulary = startTrainVocabulary;
+    impl->base.loadVocabulary = loadVocabulary;
+    impl->base.saveVocabulary = saveVocabulary;
+    impl->base.loadMergeRule = loadMergeRule;
+    impl->base.saveMergeRule = saveMergeRule;
     impl->base.printWordStat = printWordStat;
 
     Tokenizer *tokenizer = getTokenizer();
@@ -83,29 +92,80 @@ static void startTrainVocabulary(BPETrainer *this) {
     BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
     Vocabulary *vocabulary = thisImpl->vocabulary;
 
-    vocabulary->processTrain(vocabulary);
+    vocabulary->startProcessTrain(vocabulary);
 }
 
 static void readLine(BPETrainer *this, char *lineBuffer, int limit) {
 
-    int index = 0;
-    for (int i=0;i<limit;++i) {
+    ParseState state = NONE;
+    int i=0, index = 0;
+    while (i<limit) {
         char character = lineBuffer[i];
         if (isCharacter(character)) {
+            state = WORD;
             wordBuffer[index] = character;
             index++;
-        } else {
-            if (index > 0) {
+        } else if (isSpace(character)) {
+            if (state == WORD) {
                 buildWord(this, wordBuffer, index);
                 index = 0;
             }
-
-            if (isPunctuation(character)) {
-                wordBuffer[0] = character;
-                buildWord(this, wordBuffer, 1);
+            state = SPACE_PREFIX;
+            wordBuffer[index] = character;
+            index++;
+        } else if (isPunctuation(character)) {
+            if (state == WORD) {
+                buildWord(this, wordBuffer, index);
+                index = 0;
             }
+            state = PUNCTUATION;
+            wordBuffer[0] = character;
+            buildWord(this, wordBuffer, 1);
+            index = 0;
         }
+
+        if (i==limit-1) {
+            buildWord(this, wordBuffer, index);
+            index = 0;
+        }
+        i++;
     }
+}
+
+static bool saveVocabulary(BPETrainer *this, char *filepath) {
+    BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+
+    vocabulary->saveVocabulary(vocabulary, filepath);
+
+    return true;
+}
+
+static bool loadVocabulary(BPETrainer *this, char *filepath) {
+    BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+
+    vocabulary->loadVocabulary(vocabulary, filepath);
+
+    return true;
+}
+
+static bool saveMergeRule(BPETrainer *this, char *filepath) {
+    BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+
+    vocabulary->saveMergeRule(vocabulary, filepath);
+
+    return true;
+}
+
+static bool loadMergeRule(BPETrainer *this, char *filepath) {
+    BPETrainerImpl *thisImpl = (BPETrainerImpl*)this;
+    Vocabulary *vocabulary = thisImpl->vocabulary;
+
+    vocabulary->loadMergeRule(vocabulary, filepath);
+
+    return true;
 }
 
 static void printWordStat(BPETrainer *this) {
@@ -127,30 +187,4 @@ static void buildWord(BPETrainer *this, char *buffer, int length) {
         Word *word = vocabulary->createWordToken(vocabulary, token);
         vocabulary->addWordToken(vocabulary, word);
     }
-}
-
-static bool isCharacter(char character) {
-    if (character >= 'A' && character <= 'Z') {
-        return true;
-    }
-
-    if (character >= 'a' && character <= 'z') {
-        return true;
-    }
-
-    if (character >= '0' && character <= '9') {
-        return true;
-    }
-
-    return false;
-}
-
-static bool isPunctuation(char character) {
-    if (character == ',' || character == '.' || character == '!' || character == '?' || character == ':' || 
-        character == ';' || character == '(' || character == ')' || character == '[' || character == ']' ||
-        character == '{' || character == '}' || character == '"' || character == '<' || character == '>' ||
-        character == '|' || character == '\'' || character == '-') {
-        return true;
-    }
-    return false;
 }

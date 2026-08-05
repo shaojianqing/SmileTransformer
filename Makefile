@@ -13,7 +13,7 @@ TARGET = SmileTransformer
 
 TGT = tgt/*
 
-OBJS = tgt/main.o tgt/memory.o tgt/thread.o tgt/command.o tgt/logger.o tgt/indicator.o tgt/executor.o tgt/integertype.o tgt/stringtype.o tgt/arraylist.o tgt/hashmap.o tgt/stack.o tgt/queue.o tgt/json.o tgt/exception.o tgt/assertion.o tgt/generator.o tgt/printer.o tgt/filereader.o tgt/model.o tgt/bpetrainer.o tgt/vocabulary.o tgt/tokenizer.o tgt/network.o tgt/activator.o tgt/loss.o tgt/matrix.o tgt/bias.o tgt/vector.o
+OBJS = tgt/main.o tgt/memory.o tgt/thread.o tgt/command.o tgt/logger.o tgt/indicator.o tgt/executor.o tgt/integertype.o tgt/stringtype.o tgt/arraylist.o tgt/hashmap.o tgt/stack.o tgt/queue.o tgt/json.o tgt/exception.o tgt/assertion.o tgt/generator.o tgt/printer.o tgt/filereader.o tgt/filewriter.o tgt/model.o tgt/bpetrainer.o tgt/mergerule.o tgt/vocabulary.o tgt/tokenizer.o tgt/tokenutils.o tgt/network.o tgt/activator.o tgt/loss.o tgt/matrix.o tgt/bias.o tgt/vector.o
 
 .PHONY : build clean
 
@@ -64,16 +64,25 @@ tgt/printer.o : src/printer/printer.c src/printer/printer.h
 tgt/filereader.o : src/filesys/filereader.c src/filesys/filereader.h
 	$(CC) $(CCFLAGES) $< -o $@
 
+tgt/filewriter.o : src/filesys/filewriter.c src/filesys/filewriter.h
+	$(CC) $(CCFLAGES) $< -o $@
+
 tgt/model.o : src/model/model.c src/model/model.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/bpetrainer.o : src/tokenizer/bpetrainer.c src/tokenizer/bpetrainer.h
 	$(CC) $(CCFLAGES) $< -o $@
 
+tgt/mergerule.o : src/tokenizer/mergerule.c src/tokenizer/mergerule.h
+	$(CC) $(CCFLAGES) $< -o $@
+
 tgt/vocabulary.o : src/tokenizer/vocabulary.c src/tokenizer/vocabulary.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/tokenizer.o : src/tokenizer/tokenizer.c src/tokenizer/tokenizer.h
+	$(CC) $(CCFLAGES) $< -o $@
+
+tgt/tokenutils.o : src/tokenizer/tokenutils.c src/tokenizer/tokenutils.h
 	$(CC) $(CCFLAGES) $< -o $@
 
 tgt/network.o : src/network/network.c src/network/network.h

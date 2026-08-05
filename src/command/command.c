@@ -16,7 +16,7 @@
 #include "executor.h"
 
 #define INITIAL_COMMAND_COUNT           10
-#define COMMAND_BUFFER_SIZE             256
+#define COMMAND_BUFFER_SIZE             2048
 #define COMMAND_NAME_BUFFER_SIZE        100
 #define COMMAND_PARAM_BUFFER_SIZE       100
 
@@ -31,7 +31,12 @@
 #define LOAD_MODEL_NAME                 "loadModel"
 #define SAVE_MODEL_NAME                 "saveModel"
 #define SHOW_MODEL_NAME                 "showModel"
-#define TRAIN_VOCAB_NAME                "startTrainVocab"
+#define TRAIN_VOCAB_NAME                "trainVocabulary"
+#define LOAD_VOCAB_NAME                 "loadVocabulary"
+#define SAVE_VOCAB_NAME                 "saveVocabulary"
+#define LOAD_MERGE_NAME                 "loadMergeRule"
+#define SAVE_MERGE_NAME                 "saveMergeRule"
+#define INPUT_TEXT_NAME                 "inputText"
 #define SHOW_HELP_NAME                  "showHelp"
 #define QUIT_NAME                       "quit"
 
@@ -39,7 +44,12 @@
 #define LOAD_MODEL_DESC                 "loadModel"
 #define SAVE_MODEL_DESC                 "saveModel"
 #define SHOW_MODEL_DESC                 "showModel"
-#define TRAIN_VOCAB_DESC                "startTrainVocab"
+#define TRAIN_VOCAB_DESC                "trainVocabulary"
+#define LOAD_VOCAB_DESC                 "loadVocabulary"
+#define SAVE_VOCAB_DESC                 "saveVocabulary"
+#define LOAD_MERGE_DESC                 "loadMergeRule"
+#define SAVE_MERGE_DESC                 "saveMergeRule"
+#define INPUT_TEXT_DESC                 "inputText"
 #define SHOW_HELP_DESC                  "showHelp"
 #define QUIT_DESC                       "quit"
 
@@ -74,10 +84,6 @@ extern Logger logger;
 static Map *commandConfigMap;
 
 static char commandBuffer[COMMAND_BUFFER_SIZE];
-
-static char commandName[COMMAND_NAME_BUFFER_SIZE];
-
-static char commandParam[COMMAND_PARAM_BUFFER_SIZE];
 
 static void resetDataBuffer(char *databuffer, int size);
 
@@ -122,10 +128,35 @@ void initCommandConfig() {
     Configuration *trainVocabConfiguration = buildConfiguration(trainVocabName, trainVocabDesc, true, trainVocabExecutor, trainVocabRequireConfirm);
     commandConfigMap->put(commandConfigMap, trainVocabName, trainVocabConfiguration);
 
+    String *loadVocabName = createString(LOAD_VOCAB_NAME);
+    String *loadVocabDesc = createString(LOAD_VOCAB_DESC);
+    Configuration *loadVocabConfiguration = buildConfiguration(loadVocabName, loadVocabDesc, true, loadVocabExecutor, loadVocabRequireConfirm);
+    commandConfigMap->put(commandConfigMap, loadVocabName, loadVocabConfiguration);
+
+    String *saveVocabName = createString(SAVE_VOCAB_NAME);
+    String *saveVocabDesc = createString(SAVE_VOCAB_DESC);
+    Configuration *saveVocabConfiguration = buildConfiguration(saveVocabName, saveVocabDesc, true, saveVocabExecutor, saveVocabRequireConfirm);
+    commandConfigMap->put(commandConfigMap, saveVocabName, saveVocabConfiguration);
+
+    String *loadMergeName = createString(LOAD_MERGE_NAME);
+    String *loadMergeDesc = createString(LOAD_MERGE_DESC);
+    Configuration *loadMergeConfiguration = buildConfiguration(loadMergeName, loadMergeDesc, true, loadMergeExecutor, loadMergeRequireConfirm);
+    commandConfigMap->put(commandConfigMap, loadMergeName, loadMergeConfiguration);
+
+    String *saveMergeName = createString(SAVE_MERGE_NAME);
+    String *saveMergeDesc = createString(SAVE_MERGE_DESC);
+    Configuration *saveMergeConfiguration = buildConfiguration(saveMergeName, saveMergeDesc, true, saveMergeExecutor, saveMergeRequireConfirm);
+    commandConfigMap->put(commandConfigMap, saveMergeName, saveMergeConfiguration);
+
     String *showHelpName = createString(SHOW_HELP_NAME);
     String *showHelpDesc = createString(SHOW_HELP_DESC);
     Configuration *showHelpConfiguration = buildConfiguration(showHelpName, showHelpDesc, false, showHelpExecutor, defaultRequireConfirm);
     commandConfigMap->put(commandConfigMap, showHelpName, showHelpConfiguration);
+
+    String *inputTextName = createString(INPUT_TEXT_NAME);
+    String *inputTextDesc = createString(INPUT_TEXT_DESC);
+    Configuration *inputTextConfiguration = buildConfiguration(inputTextName, inputTextDesc, true, inputTextExecutor, defaultRequireConfirm);
+    commandConfigMap->put(commandConfigMap, inputTextName, inputTextConfiguration);
 
     String *quitName = createString(QUIT_NAME);
     String *quitDesc = createString(QUIT_DESC);
@@ -134,31 +165,61 @@ void initCommandConfig() {
 }
 
 static Command* parseCommand(char *commandLine) {
-    if (isCommandBlank(commandLine)) {
-        return NULL;
+    int charIndex = 0;
+    int commandIndex = 0;
+    int length = strlen(commandLine);
+    char commandBuffer[COMMAND_BUFFER_SIZE];
+    String *commandParts[2] = {NULL, NULL};
+    bool limitRange = false;
+    for (int i=0;i<length;++i) {
+        char character = commandLine[i];
+        if (character == '[') {
+            limitRange = true;
+            charIndex = 0;
+        } else if (character == ']') {
+            if (limitRange == true) {
+                limitRange = false;
+                commandParts[commandIndex] = createStringWithRange(commandBuffer, 0, charIndex);
+                charIndex = 0;
+                commandIndex++;
+            }
+        } else {
+            if (limitRange == true) {
+                commandBuffer[charIndex] = character;
+                charIndex++;
+            } else {
+                if (character != ' ') {
+                    commandBuffer[charIndex] = character;
+                    charIndex++;
+                } else {
+                    commandParts[commandIndex] = createStringWithRange(commandBuffer, 0, charIndex);
+                    charIndex = 0;
+                    commandIndex++;
+                }
+
+                if (i==length-1) {
+                    commandParts[commandIndex] = createStringWithRange(commandBuffer, 0, charIndex);
+                    charIndex = 0;
+                    commandIndex++;
+                }
+            }
+        }
     }
 
-    resetDataBuffer(commandName, COMMAND_NAME_BUFFER_SIZE);
-    bool success = parseCommandElement(commandLine, commandName);
-    if (!success) {
-        printMessage(RED, "Command name is illegal or invalid^o^");
-        return NULL;
-    }
-    String *name = createString(commandName);
+    String *name = commandParts[0];
     if (commandConfigMap->containsKey(commandConfigMap, name)) {
         Configuration *configuration = commandConfigMap->get(commandConfigMap, name);
         if (configuration->requireParameter) {
-            resetDataBuffer(commandParam, COMMAND_PARAM_BUFFER_SIZE);
-            bool success = parseCommandElement(commandLine, commandParam);
-            if (!success) {
+            String *parameter = commandParts[1];
+            if (parameter == NULL) {
                 printMessage(RED, "Command parameter is blank[%s]^o^", name->getValue(name));
                 return NULL;
+            } else {
+                return buildCommand(name, parameter, configuration->executor, configuration->requireConfirm);
             }
-            
-            String *parameter = createString(commandParam);
-            return buildCommand(name, parameter, configuration->executor, configuration->requireConfirm);
+        } else {
+            return buildCommand(name, NULL, configuration->executor, configuration->requireConfirm);
         }
-        return buildCommand(name, NULL, configuration->executor, configuration->requireConfirm);
     } else {
         printMessage(RED, "Command is not supported[%s]^o^", name->getValue(name));
         return NULL;
@@ -297,6 +358,12 @@ void showCommandInfo() {
     printMessage(WHITE, "+ loadModel         + load model data file from mdoel path parameter. It is used to load model saved before.                                  +");
     printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");
     printMessage(WHITE, "+ saveModel         + save model data to mdoel file with path parameter. It is used to save model after trained.                              +");
+    printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");
+    printMessage(WHITE, "+ trainVocabulary   + start training vocabulary with  filepath parameter. It is used to start the vocabulary training process.                +");
+    printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");
+    printMessage(WHITE, "+ saveVocabulary    + save vocabulary training result to file with path parameter. It is used only after vocabulary trained.                  +");
+    printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");
+    printMessage(WHITE, "+ saveMergeRule     + save merge rule training result to file with path parameter. It is used only after vocabulary trained.                  +");
     printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");
     printMessage(WHITE, "+ showModel         + show model structure with layer and dimension. It is used to show model configurations.                                 +");
     printMessage(WHITE, "+-------------------+-------------------------------------------------------------------------------------------------------------------------+");

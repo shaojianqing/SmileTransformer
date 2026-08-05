@@ -10,12 +10,16 @@
 #include "../exception/exception.h"
 #include "../filesys/filereader.h"
 #include "../datatype/datatype.h"
+#include "../datatype/integertype.h"
 #include "../datatype/stringtype.h"
 #include "../datastruct/hashmap.h"
+#include "../datastruct/arraylist.h"
 #include "../generator/generator.h"
 #include "../json/json.h"
 #include "../printer/printer.h"
+#include "../tokenizer/vocabulary.h"
 #include "../tokenizer/bpetrainer.h"
+#include "../tokenizer/tokenizer.h"
 #include "../network/activator.h"
 #include "../network/bias.h"
 #include "../network/loss.h"
@@ -103,11 +107,102 @@ void trainVocabExecutor(Command *command) {
         bpeTrainer->startTrainVocabulary(bpeTrainer);
         indicator->stopRunning(indicator, "Finsih training vocabulary data");
 
-        bpeTrainer->printWordStat(bpeTrainer);
+        //bpeTrainer->printWordStat(bpeTrainer);
     } uncaught {
         Exception *ex = fetchException();
         printMessage(RED, ex->message);
         logger.error("start train vocabulary raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void loadVocabExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        char *filepath = parameter->getValue(parameter);
+        BPETrainer *bpeTrainer = getBPETrainer();
+        bpeTrainer->loadVocabulary(bpeTrainer, filepath);
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("save vocabulary raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void saveVocabExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        char *filepath = parameter->getValue(parameter);
+        BPETrainer *bpeTrainer = getBPETrainer();
+        bpeTrainer->saveVocabulary(bpeTrainer, filepath);
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("save vocabulary raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void loadMergeExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        char *filepath = parameter->getValue(parameter);
+        BPETrainer *bpeTrainer = getBPETrainer();
+        bpeTrainer->loadMergeRule(bpeTrainer, filepath);
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("save merge rule raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void saveMergeExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        char *filepath = parameter->getValue(parameter);
+        BPETrainer *bpeTrainer = getBPETrainer();
+        bpeTrainer->saveMergeRule(bpeTrainer, filepath);
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("save merge rule raise exception[type:%s,file:%s,line:%d,message:%s]", 
+            ex->type, ex->filename, ex->line, ex->message);
+    } end
+}
+
+void inputTextExecutor(Command *command) {
+    try {
+        String *name = getCommandName(command);
+        String *parameter = getCommandParam(command);
+
+        Tokenizer *tokenizer = getTokenizer();
+        char *content = parameter->getValue(parameter);
+        List *tokenList = tokenizer->encodeToken(tokenizer, content);
+        int tokenCount = tokenList->getSize(tokenList);
+        printf("Output token list:[");
+        for (int i=0;i<tokenCount;++i) {
+            Integer *tokenId = tokenList->get(tokenList, i);
+            printf("%d,",tokenId->getValue(tokenId));
+        }
+        printf("]\n\n");
+
+        char *decodeResult = tokenizer->decodeToken(tokenizer, tokenList);
+        printf("Decode Text:[%s]\n", decodeResult);
+
+    } uncaught {
+        Exception *ex = fetchException();
+        printMessage(RED, ex->message);
+        logger.error("input text raise exception[type:%s,file:%s,line:%d,message:%s]", 
             ex->type, ex->filename, ex->line, ex->message);
     } end
 }
@@ -138,6 +233,26 @@ ConfirmState saveModelRequireConfirm(Command *command) {
 
 ConfirmState trainVocabRequireConfirm(Command *command) {
     printMessage(YELLOW, "Do you really want to start training vocabulary[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState loadVocabRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to load vocabulary[Yes|No]??");
+    return REQUIRED; 
+}
+
+ConfirmState saveVocabRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to save vocabulary[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState loadMergeRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to load merge rule[Yes|No]??");
+    return REQUIRED;
+}
+
+ConfirmState saveMergeRequireConfirm(Command *command) {
+    printMessage(YELLOW, "Do you really want to save merge rule[Yes|No]??");
     return REQUIRED;
 }
 

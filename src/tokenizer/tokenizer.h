@@ -1,10 +1,14 @@
 typedef struct Tokenizer Tokenizer;
 
+typedef struct TokenList TokenList;
+
 struct Tokenizer {
 
     Vocabulary* (*getVocabulary)(Tokenizer *this);
 
-    Word* (*buildWord)(Tokenizer *this, String *token);
+    List* (*encodeToken)(Tokenizer *this, char *inputText);
+
+    char* (*decodeToken)(Tokenizer *this, List *tokenList);
 };
 
 void initTokenizerFacility();

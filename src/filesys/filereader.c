@@ -37,16 +37,41 @@ FileReader* createFileReader(const char *filepath, char* mode) {
     impl->base.getFileSize = getFileSize;
 
     impl->file = fopen(filepath, mode);
-    
+
     return (FileReader*)impl;
 }
 
+void closeFileReader(FileReader* reader) {
+    FileReaderImpl *impl = (FileReaderImpl*)reader;
+
+    fclose(impl->file);
+}
+
 static char* readCharString(FileReader *this) {
-    return NULL;
+    FileReaderImpl *impl = (FileReaderImpl*)this;
+
+    fseek(impl->file, 0, SEEK_END);
+    long fileSize = ftell(impl->file);
+    rewind(impl->file);
+
+    char *buffer = (char *)allocate(fileSize + 1);
+    long readSize = fread(buffer, 1, fileSize, impl->file);
+    buffer[readSize] = '\0';
+
+    return buffer;
 }
 
 static byte* readByteBuffer(FileReader *this) {
-    return NULL;
+    FileReaderImpl *impl = (FileReaderImpl*)this;
+
+    fseek(impl->file, 0, SEEK_END);
+    long fileSize = ftell(impl->file);
+    rewind(impl->file);
+
+    byte *buffer = (byte *)allocate(fileSize);
+    long readSize = fread(buffer, 1, fileSize, impl->file);
+
+    return buffer;
 }
 
 static int readLine(FileReader *this, char *buffer, int maximum) {
@@ -80,6 +105,11 @@ static int readLine(FileReader *this, char *buffer, int maximum) {
 }
 
 static long long getFileSize(FileReader *this) {
-    FileReaderImpl *thisImpl = (FileReaderImpl*)this;
-    return 0;
+     FileReaderImpl *impl = (FileReaderImpl*)this;
+
+    fseek(impl->file, 0, SEEK_END);
+    long fileSize = ftell(impl->file);
+    rewind(impl->file);
+
+    return fileSize;
 }

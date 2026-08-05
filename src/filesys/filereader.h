@@ -12,3 +12,5 @@ struct FileReader {
 };
 
 FileReader* createFileReader(const char *filepath, char* mode);
+
+void closeFileReader(FileReader* reader);

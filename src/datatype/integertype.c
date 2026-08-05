@@ -30,6 +30,10 @@ Integer* createInteger(int value) {
     return (Integer*)impl;
 }
 
+void releaseInteger(Integer *integer) {
+    release(integer);
+}
+
 static int getValue(Integer *this) {
     IntegerImpl *thisImpl = (IntegerImpl*)this;
     return thisImpl->value;
